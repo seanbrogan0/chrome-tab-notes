@@ -424,6 +424,12 @@
       editor.appendChild(document.createTextNode(code));
       editor.appendChild(document.createElement('br'));
     }
+    // Move caret to end so it lands on the new blank line after the color code.
+    const endRange = document.createRange();
+    endRange.selectNodeContents(editor);
+    endRange.collapse(false);
+    const endSel = window.getSelection();
+    if (endSel) { endSel.removeAllRanges(); endSel.addRange(endRange); }
     scheduleSave();
   }
 

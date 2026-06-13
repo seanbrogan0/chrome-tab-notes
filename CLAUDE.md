@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Tab Notes is a Chrome extension (Manifest V3) that injects a sticky note onto every website, keyed by domain. There is no build step, no bundler, no package manager, and no test suite — the source files are loaded directly by Chrome.
+
+## How to load and test
+
+1. Open `chrome://extensions` in Chrome
+2. Enable **Developer mode**
+3. Click **Load unpacked** and select this folder
+4. After any code change, click the **reload** button on the extension card and refresh the target tab
+
+There is no `npm install`, no `npm run build`, and no test runner.
+
+## Architecture
+
+The extension has four runtime contexts that communicate via `chrome.storage.local` and `chrome.runtime.sendMessage`:
+
+| File | Context | Role |
+|---|---|---|
+| [content.js](content.js) | Content script (runs in every page) | Injects the entire sticky-note UI into a Shadow DOM host (`#__tab-notes-root__`). Reads/writes `chrome.storage.local` for the note and settings. |
+| [background.js](background.js) | Service worker | Handles toolbar-icon clicks (toggles the note), opens the options page on gear click, and sets the per-tab badge dot when a site has a note. |
+| [options.html](options.html) / [options.js](options.js) / [options.css](options.css) | Options page | Settings UI, note search/view/delete, and JSON backup/import. |
+| [manifest.json](manifest.json) | — | MV3 config. Only `storage` permission is requested. |
+
+## Key data model
+
+- **Note storage key**: `tab_notes_v1_<hostname>` — one key per domain, value is raw `innerHTML`
+- **Settings key**: `tab_notes_settings` — single object with fields `color`, `size`, `autoShowButton`, `colorFormat`, `darkMode`
+- **Defaults**: `{ color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex', darkMode: false }`
+
+## Shadow DOM isolation
+
+All UI for the sticky note lives inside a Shadow DOM attached to `#__tab-notes-root__`. This means:
+- CSS in `content.js` uses CSS custom properties (`--tn-*`) that are set on the host element (`root.style.setProperty(...)`) so they pierce the shadow boundary
+- `document.getElementById` / `document.querySelector` won't find elements inside the shadow — use `shadow.getElementById(...)` or `shadow.querySelector(...)`
+- The `EyeDropper` API must be invoked from `window` (the page context), not the shadow
+
+## HTML sanitization
+
+Both `content.js` and `options.js` contain an identical `sanitize()` function. It uses `DOMParser` to parse HTML and whitelist-walks the tree, keeping only `B STRONG I EM U UL OL LI BR DIV SPAN P` tags plus the `class="tn-checklist"` attribute on `<ul>` and `data-checked="true"` on `<li>`. **Always sanitize before setting `innerHTML`**, especially on import.
+
+## Messaging between contexts
+
+- Content script → background: `chrome.runtime.sendMessage({ type: 'openOptions' })` or `{ type: 'noteBadge', hasNote: bool }`
+- Background → content script: `chrome.tabs.sendMessage(tabId, { type: 'toggleNote' })`
+- Options page changes propagate to open content scripts via `chrome.storage.onChanged`
+
+## Themes and sizes
+
+Defined as constants at the top of `content.js`:
+- `THEMES` — four color schemes (`yellow`, `pink`, `blue`, `green`), each with `bg`, `header`, `border`, `accent`, `toolbar`
+- `SIZES` — three sizes (`small`, `medium`, `large`) as `{ w, h }` pixel dimensions applied via `--tn-width` / `--tn-min-h`
