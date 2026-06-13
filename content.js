@@ -365,10 +365,18 @@
     toggleBtn.style.display = s.autoShowButton ? 'flex' : 'none';
   }
 
+  function snapToCorner() {
+    root.style.top    = 'auto';
+    root.style.left   = 'auto';
+    root.style.right  = '20px';
+    root.style.bottom = '20px';
+  }
+
   // --- Toggle (button + toolbar icon message) ---
   function togglePanel(forceOpen) {
     const willShow = forceOpen ? true : panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !willShow);
+    if (!willShow) snapToCorner();
     if (willShow && !panel.classList.contains('collapsed')) editor.focus();
   }
 
@@ -377,6 +385,7 @@
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     panel.classList.add('hidden');
+    snapToCorner();
   });
 
   collapseBtn.addEventListener('click', (e) => {
