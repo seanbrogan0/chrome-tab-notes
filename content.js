@@ -4,7 +4,8 @@
   const STORAGE_KEY  = 'tab_notes_v1_' + location.hostname;
   const SETTINGS_KEY = 'tab_notes_settings';
 
-  const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true };
+  const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex' };
+  let currentColorFormat = 'hex';
 
   const THEMES = {
     yellow: { bg: '#FFFDE7', header: '#FFC107', border: '#F9A825', accent: '#E65100', toolbar: '#FFF9C4' },
@@ -209,6 +210,14 @@
   panel.innerHTML = `
     <div class="panel-header" id="hdr">
       <span class="site-name">${escapeHTML(location.hostname)}</span>
+      <button class="hdr-btn" id="eyedropper-btn" title="Pick a color from the page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <path d="m2 22 1-1h3l9-9"/>
+          <path d="M3 21v-3l9-9"/>
+          <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>
+        </svg>
+      </button>
       <button class="hdr-btn" id="settings-btn" title="Settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
@@ -271,8 +280,9 @@
   // --- Refs ---
   const editor      = shadow.getElementById('editor');
   const saveStatus  = shadow.getElementById('save-status');
-  const closeBtn    = shadow.getElementById('close-btn');
-  const settingsBtn = shadow.getElementById('settings-btn');
+  const closeBtn      = shadow.getElementById('close-btn');
+  const settingsBtn   = shadow.getElementById('settings-btn');
+  const eyedropperBtn = shadow.getElementById('eyedropper-btn');
   const header      = shadow.getElementById('hdr');
   const toolbar     = shadow.getElementById('toolbar');
 
@@ -285,6 +295,7 @@
 
   function applySettings(s) {
     s = Object.assign({}, DEFAULTS, s || {});
+    currentColorFormat = s.colorFormat === 'rgb' ? 'rgb' : 'hex';
     const theme = THEMES[s.color] || THEMES.yellow;
     root.style.setProperty('--tn-bg', theme.bg);
     root.style.setProperty('--tn-header', theme.header);
@@ -315,6 +326,57 @@
     e.stopPropagation();
     chrome.runtime.sendMessage({ type: 'openOptions' });
   });
+
+  // --- Eyedropper: pick a color from the page, append its code to the note ---
+  eyedropperBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (typeof window.EyeDropper !== 'function') {
+      flashStatus('Eyedropper needs HTTPS');
+      return;
+    }
+    try {
+      const picker = new window.EyeDropper();
+      const { sRGBHex } = await picker.open();
+      insertColorCode(currentColorFormat === 'rgb' ? hexToRgb(sRGBHex) : sRGBHex);
+    } catch (_) {
+      // User pressed Escape / cancelled the picker — nothing to do.
+    }
+  });
+
+  function insertColorCode(code) {
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(editor); // move caret to the very end
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    const hasContent = editor.textContent.trim().length > 0;
+    const html = (hasContent ? '<br>' : '') + escapeHTML(code) + '<br>';
+    if (!document.execCommand('insertHTML', false, html)) {
+      if (hasContent) editor.appendChild(document.createElement('br'));
+      editor.appendChild(document.createTextNode(code));
+      editor.appendChild(document.createElement('br'));
+    }
+    scheduleSave();
+  }
+
+  function hexToRgb(hex) {
+    const m = hex.replace('#', '');
+    const r = parseInt(m.slice(0, 2), 16);
+    const g = parseInt(m.slice(2, 4), 16);
+    const b = parseInt(m.slice(4, 6), 16);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  let statusTimer;
+  function flashStatus(msg) {
+    saveStatus.textContent = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { saveStatus.textContent = 'Saved'; }, 2200);
+  }
 
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === 'toggleNote') togglePanel();

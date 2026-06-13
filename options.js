@@ -1,6 +1,6 @@
 const NOTE_PREFIX  = 'tab_notes_v1_';
 const SETTINGS_KEY = 'tab_notes_settings';
-const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true };
+const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,6 +11,7 @@ function loadSettings() {
     const colorInput = document.querySelector(`input[name="color"][value="${s.color}"]`);
     if (colorInput) colorInput.checked = true;
     $('size-select').value = s.size;
+    $('format-select').value = s.colorFormat;
     $('autoshow-toggle').checked = s.autoShowButton;
   });
 }
@@ -20,6 +21,7 @@ function saveSettings() {
   const settings = {
     color: checked ? checked.value : 'yellow',
     size: $('size-select').value,
+    colorFormat: $('format-select').value,
     autoShowButton: $('autoshow-toggle').checked,
   };
   chrome.storage.local.set({ [SETTINGS_KEY]: settings });
@@ -28,6 +30,7 @@ function saveSettings() {
 document.querySelectorAll('input[name="color"]').forEach((el) =>
   el.addEventListener('change', saveSettings));
 $('size-select').addEventListener('change', saveSettings);
+$('format-select').addEventListener('change', saveSettings);
 $('autoshow-toggle').addEventListener('change', saveSettings);
 
 // ---------- Saved notes ----------

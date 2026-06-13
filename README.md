@@ -8,6 +8,7 @@ A Chrome extension that gives you a sticky note on every website you visit. Jot 
 
 - **One note per website** — notes are keyed by domain, so your note for `github.com` follows you across every page on GitHub
 - **Rich-text formatting** — a Word-style toolbar with **Bold**, *Italic*, <u>Underline</u>, bullet lists, and numbered lists
+- **Color eyedropper** — pick any color on the page and drop its code straight into the note (Hex or RGB)
 - **Auto-save** — notes save as you type, no buttons to press
 - **Draggable** — grab the note by its header and put it anywhere on the page
 - **Persistent** — notes are stored locally with `chrome.storage.local` and survive restarts, new tabs, and new windows
@@ -27,8 +28,11 @@ That's it — visit any website and look for the amber button in the bottom-righ
 
 - **Open a note:** click the floating sticky-pad button in the bottom-right corner, or click the **Tab Notes toolbar icon** to toggle the note on the current tab.
 - **Format text:** use the toolbar inside the note (Bold / Italic / Underline / bullet list / numbered list).
+- **Pick a color:** click the eyedropper icon in the note's header, then click any color on the page — its code is appended to the note on its own line. Choose Hex or RGB output in settings.
 - **Move it:** drag the note by its colored header.
 - **Open settings:** click the ⚙️ gear icon in the note's header.
+
+> The eyedropper uses the browser's native [`EyeDropper` API](https://developer.mozilla.org/docs/Web/API/EyeDropper), which requires a secure context — it works on `https://` pages (and `localhost`), but not on plain `http://` sites.
 
 ## Settings
 
@@ -41,7 +45,7 @@ It offers:
 
 | Section | What you can do |
 |---|---|
-| **Appearance** | Pick a note **color** (Yellow / Pink / Blue / Green), set the **default size** (Small / Medium / Large), and toggle whether the floating note button **auto-shows on every site** (when off, open notes with the toolbar icon instead). Changes apply live to open tabs. |
+| **Appearance** | Pick a note **color** (Yellow / Pink / Blue / Green), set the **default size** (Small / Medium / Large), choose the **eyedropper color format** (Hex or RGB), and toggle whether the floating note button **auto-shows on every site** (when off, open notes with the toolbar icon instead). Changes apply live to open tabs. |
 | **Saved notes** | See every site you have a note for. **View** a note's contents, **Open** that site in a new tab, or **Delete** a note. |
 | **Backup** | **Export** all notes to a JSON file, or **Import** them back — handy for backups or moving to another computer (storage is local-only). |
 
