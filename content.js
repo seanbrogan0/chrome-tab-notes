@@ -48,7 +48,7 @@
     .toggle-btn svg    { width: 22px; height: 22px; }
 
     .note-panel {
-      width: 300px;
+      width: 270px;
       background: #FFFDE7;
       border: 1px solid #F9A825;
       border-radius: 5px;
@@ -101,9 +101,43 @@
     }
     .close-btn:hover { background: rgba(0,0,0,0.12); }
 
-    .note-textarea {
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 4px 6px;
+      background: #FFF9C4;
+      border-bottom: 1px solid rgba(249,168,37,0.55);
+      flex-shrink: 0;
+    }
+    .tb-btn {
+      width: 26px;
+      height: 24px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #4E342E;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 14px;
+      line-height: 1;
+      padding: 0;
+    }
+    .tb-btn:hover  { background: rgba(249,168,37,0.30); }
+    .tb-btn.active { background: #FFC107; border-color: #E65100; }
+    .tb-btn svg    { width: 15px; height: 15px; }
+    .tb-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(249,168,37,0.7);
+      margin: 0 3px;
+    }
+
+    .note-editor {
       flex: 1;
-      resize: none;
       border: none;
       background: transparent;
       padding: 10px 12px;
@@ -112,9 +146,19 @@
       line-height: 1.55;
       color: #333;
       outline: none;
-      min-height: 200px;
+      min-height: 180px;
+      max-height: 360px;
+      overflow-y: auto;
+      word-wrap: break-word;
     }
-    .note-textarea::placeholder { color: #C6B96B; font-style: italic; }
+    .note-editor:empty::before {
+      content: attr(data-placeholder);
+      color: #C6B96B;
+      font-style: italic;
+      pointer-events: none;
+    }
+    .note-editor ul, .note-editor ol { margin: 4px 0 4px 22px; }
+    .note-editor li { margin: 2px 0; }
 
     .panel-footer {
       padding: 4px 12px;
@@ -142,8 +186,32 @@
       <span class="site-name">${escapeHTML(location.hostname)}</span>
       <button class="close-btn" id="close-btn" title="Close">✕</button>
     </div>
-    <textarea class="note-textarea" id="textarea"
-      placeholder="Notes about ${escapeHTML(location.hostname)}…"></textarea>
+    <div class="toolbar" id="toolbar">
+      <button class="tb-btn" data-cmd="bold" title="Bold (Ctrl+B)" style="font-weight:700;">B</button>
+      <button class="tb-btn" data-cmd="italic" title="Italic (Ctrl+I)" style="font-style:italic;">I</button>
+      <button class="tb-btn" data-cmd="underline" title="Underline (Ctrl+U)" style="text-decoration:underline;">U</button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" data-cmd="insertUnorderedList" title="Bullet list">
+        <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="2.2" cy="4" r="1.4"/><circle cx="2.2" cy="8" r="1.4"/><circle cx="2.2" cy="12" r="1.4"/>
+          <rect x="5.5" y="3.2" width="9" height="1.6" rx="0.8"/>
+          <rect x="5.5" y="7.2" width="9" height="1.6" rx="0.8"/>
+          <rect x="5.5" y="11.2" width="9" height="1.6" rx="0.8"/>
+        </svg>
+      </button>
+      <button class="tb-btn" data-cmd="insertOrderedList" title="Numbered list">
+        <svg viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <text x="0" y="5.2" font-size="5" font-family="sans-serif" font-weight="700">1</text>
+          <text x="0" y="9.6" font-size="5" font-family="sans-serif" font-weight="700">2</text>
+          <text x="0" y="14" font-size="5" font-family="sans-serif" font-weight="700">3</text>
+          <rect x="5.5" y="3.2" width="9" height="1.6" rx="0.8"/>
+          <rect x="5.5" y="7.2" width="9" height="1.6" rx="0.8"/>
+          <rect x="5.5" y="11.2" width="9" height="1.6" rx="0.8"/>
+        </svg>
+      </button>
+    </div>
+    <div class="note-editor" id="editor" contenteditable="true"
+      data-placeholder="Notes about ${escapeHTML(location.hostname)}…"></div>
     <div class="panel-footer">
       <span class="save-status" id="save-status">Saved</span>
     </div>
@@ -169,20 +237,22 @@
   shadow.appendChild(container);
 
   // --- Refs ---
-  const textarea   = shadow.getElementById('textarea');
+  const editor     = shadow.getElementById('editor');
   const saveStatus = shadow.getElementById('save-status');
   const closeBtn   = shadow.getElementById('close-btn');
   const header     = shadow.getElementById('hdr');
+  const toolbar    = shadow.getElementById('toolbar');
 
   // --- Load saved note ---
   chrome.storage.local.get(STORAGE_KEY, (result) => {
-    textarea.value = result[STORAGE_KEY] || '';
+    const saved = result[STORAGE_KEY];
+    if (saved) editor.innerHTML = looksLikeHTML(saved) ? saved : plainToHTML(saved);
   });
 
   // --- Toggle ---
   toggleBtn.addEventListener('click', () => {
     const isHidden = panel.classList.toggle('hidden');
-    if (!isHidden) textarea.focus();
+    if (!isHidden) editor.focus();
   });
 
   closeBtn.addEventListener('click', (e) => {
@@ -190,17 +260,51 @@
     panel.classList.add('hidden');
   });
 
-  // --- Auto-save (debounced 800ms) ---
+  // --- Toolbar formatting ---
+  toolbar.addEventListener('mousedown', (e) => {
+    // Keep the editor selection alive when a toolbar button is pressed.
+    const btn = e.target.closest('.tb-btn');
+    if (!btn) return;
+    e.preventDefault();
+    editor.focus();
+    document.execCommand(btn.dataset.cmd, false, null);
+    updateToolbarState();
+    scheduleSave();
+  });
+
+  // --- Save (debounced 800ms) ---
   let saveTimer;
-  textarea.addEventListener('input', () => {
+  function scheduleSave() {
     saveStatus.textContent = 'Saving…';
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      chrome.storage.local.set({ [STORAGE_KEY]: textarea.value }, () => {
+      chrome.storage.local.set({ [STORAGE_KEY]: editor.innerHTML }, () => {
         saveStatus.textContent = 'Saved';
       });
     }, 800);
+  }
+
+  editor.addEventListener('input', () => {
+    // Keep the :empty placeholder working: browsers leave a stray <br> behind.
+    if (editor.textContent.trim() === '' && !editor.querySelector('img')) {
+      editor.innerHTML = '';
+    }
+    scheduleSave();
   });
+
+  editor.addEventListener('keyup', updateToolbarState);
+  editor.addEventListener('mouseup', updateToolbarState);
+
+  function updateToolbarState() {
+    const cmds = ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'];
+    cmds.forEach((cmd) => {
+      const btn = toolbar.querySelector(`[data-cmd="${cmd}"]`);
+      if (!btn) return;
+      let on = false;
+      try { on = document.queryCommandState(cmd); } catch (_) {}
+      btn.classList.toggle('active', on);
+    });
+  }
 
   // --- Drag ---
   let dragging = false;
@@ -243,5 +347,11 @@
   // --- Helpers ---
   function escapeHTML(str) {
     return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function looksLikeHTML(str) {
+    return /<\/?[a-z][\s\S]*>/i.test(str);
+  }
+  function plainToHTML(str) {
+    return escapeHTML(str).replace(/\n/g, '<br>');
   }
 })();

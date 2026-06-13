@@ -7,6 +7,7 @@ A Chrome extension that gives you a sticky note on every website you visit. Jot 
 ## Features
 
 - **One note per website** — notes are keyed by domain, so your note for `github.com` follows you across every page on GitHub
+- **Rich-text formatting** — a Word-style toolbar with **Bold**, *Italic*, <u>Underline</u>, bullet lists, and numbered lists
 - **Auto-save** — notes save as you type, no buttons to press
 - **Draggable** — grab the note by its header and put it anywhere on the page
 - **Persistent** — notes are stored locally with `chrome.storage.local` and survive restarts, new tabs, and new windows
