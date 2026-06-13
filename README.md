@@ -66,3 +66,11 @@ It offers:
 | `icons/` | Extension icons |
 
 Notes are stored under a key derived from the page's hostname (`tab_notes_v1_<hostname>`), so every tab on the same site reads and writes the same note. Settings live under `tab_notes_settings`. Stored note content is sanitized to basic formatting tags (so imported files can't smuggle scripts). Nothing ever leaves your machine.
+
+## Privacy
+
+Tab Notes collects nothing and transmits nothing — all notes and settings are stored locally on your device via `chrome.storage.local`, and the extension makes no network requests. See [PRIVACY.md](PRIVACY.md) for the full policy.
+
+## License
+
+Released under the [MIT License](LICENSE).
