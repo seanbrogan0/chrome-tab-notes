@@ -1,6 +1,6 @@
 const NOTE_PREFIX  = 'tab_notes_v1_';
 const SETTINGS_KEY = 'tab_notes_settings';
-const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex' };
+const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex', darkMode: false };
 
 const $ = (id) => document.getElementById(id);
 
@@ -13,6 +13,8 @@ function loadSettings() {
     $('size-select').value = s.size;
     $('format-select').value = s.colorFormat;
     $('autoshow-toggle').checked = s.autoShowButton;
+    $('dark-toggle').checked = s.darkMode;
+    document.body.classList.toggle('dark', s.darkMode);
   });
 }
 
@@ -23,7 +25,9 @@ function saveSettings() {
     size: $('size-select').value,
     colorFormat: $('format-select').value,
     autoShowButton: $('autoshow-toggle').checked,
+    darkMode: $('dark-toggle').checked,
   };
+  document.body.classList.toggle('dark', settings.darkMode);
   chrome.storage.local.set({ [SETTINGS_KEY]: settings });
 }
 
@@ -32,6 +36,7 @@ document.querySelectorAll('input[name="color"]').forEach((el) =>
 $('size-select').addEventListener('change', saveSettings);
 $('format-select').addEventListener('change', saveSettings);
 $('autoshow-toggle').addEventListener('change', saveSettings);
+$('dark-toggle').addEventListener('change', saveSettings);
 
 // ---------- Saved notes ----------
 function getAllNotes(cb) {
@@ -44,15 +49,32 @@ function getAllNotes(cb) {
   });
 }
 
+let searchQuery = '';
+$('note-search').addEventListener('input', (e) => {
+  searchQuery = e.target.value.trim().toLowerCase();
+  renderNotes();
+});
+
 function renderNotes() {
   getAllNotes((notes) => {
-    const hosts = Object.keys(notes).sort();
+    const allHosts = Object.keys(notes).sort();
     const list = $('notes-list');
-    $('note-count').textContent = hosts.length ? `(${hosts.length})` : '';
+    $('note-count').textContent = allHosts.length ? `(${allHosts.length})` : '';
     list.innerHTML = '';
 
-    if (!hosts.length) {
+    if (!allHosts.length) {
       list.innerHTML = '<p class="empty">No notes yet. Visit any website, open the sticky note, and start writing.</p>';
+      return;
+    }
+
+    const hosts = searchQuery
+      ? allHosts.filter((h) =>
+          h.toLowerCase().includes(searchQuery) ||
+          htmlToText(notes[h]).toLowerCase().includes(searchQuery))
+      : allHosts;
+
+    if (!hosts.length) {
+      list.innerHTML = `<p class="empty">No notes match “${searchQuery}”.</p>`;
       return;
     }
 
@@ -173,11 +195,20 @@ function htmlToText(html) {
   return (div.textContent || '').replace(/\s+/g, ' ').trim();
 }
 
-// Whitelist basic formatting tags, drop all attributes. Defends against
-// scripts/event-handlers in imported files and when rendering the preview.
+// Whitelist basic formatting tags (plus checklist markup), drop everything
+// else. Defends against scripts/event-handlers in imported files and when
+// rendering previews.
 function sanitize(html) {
   const ALLOWED = new Set(['B','STRONG','I','EM','U','UL','OL','LI','BR','DIV','SPAN','P']);
   const body = new DOMParser().parseFromString(html || '', 'text/html').body;
+  function keepAttrs(src, el) {
+    if (src.tagName === 'UL' && src.getAttribute('class') === 'tn-checklist') {
+      el.setAttribute('class', 'tn-checklist');
+    }
+    if (src.tagName === 'LI' && src.getAttribute('data-checked') === 'true') {
+      el.setAttribute('data-checked', 'true');
+    }
+  }
   function clean(node) {
     const frag = document.createDocumentFragment();
     node.childNodes.forEach((child) => {
@@ -187,6 +218,7 @@ function sanitize(html) {
         const inner = clean(child);
         if (ALLOWED.has(child.tagName)) {
           const el = document.createElement(child.tagName.toLowerCase());
+          keepAttrs(child, el);
           el.appendChild(inner);
           frag.appendChild(el);
         } else {

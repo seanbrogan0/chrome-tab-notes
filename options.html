@@ -74,6 +74,17 @@
           <span class="field-hint">When off, the floating button stays hidden — open a note with the toolbar icon instead.</span>
         </div>
       </div>
+
+      <div class="field field-row">
+        <label class="switch">
+          <input type="checkbox" id="dark-toggle">
+          <span class="slider"></span>
+        </label>
+        <div class="field-text">
+          <span class="field-label">Dark mode</span>
+          <span class="field-hint">Use a dark theme for notes and this settings page.</span>
+        </div>
+      </div>
     </section>
 
     <!-- Saved notes -->
@@ -81,6 +92,7 @@
       <div class="card-head">
         <h2>Saved notes <span class="count" id="note-count"></span></h2>
       </div>
+      <input type="search" id="note-search" class="search-input" placeholder="Search by site or note text…">
       <div id="notes-list" class="notes-list">
         <p class="empty" id="notes-empty">Loading…</p>
       </div>

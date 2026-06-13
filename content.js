@@ -4,7 +4,7 @@
   const STORAGE_KEY  = 'tab_notes_v1_' + location.hostname;
   const SETTINGS_KEY = 'tab_notes_settings';
 
-  const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex' };
+  const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex', darkMode: false };
   let currentColorFormat = 'hex';
 
   const THEMES = {
@@ -42,6 +42,12 @@
       --tn-border: #F9A825;
       --tn-accent: #E65100;
       --tn-toolbar: #FFF9C4;
+      --tn-text: #333;
+      --tn-muted: #8D6E63;
+      --tn-placeholder: rgba(0,0,0,0.32);
+      --tn-ink: #4E342E;
+      --tn-line: rgba(0,0,0,0.12);
+      --tn-hover: rgba(0,0,0,0.10);
       --tn-width: 270px;
       --tn-min-h: 180px;
     }
@@ -89,6 +95,11 @@
       to   { opacity: 1; transform: scale(1)    translateY(0); }
     }
 
+    /* Collapsed: show only the header */
+    .note-panel.collapsed .toolbar,
+    .note-panel.collapsed .note-editor,
+    .note-panel.collapsed .panel-footer { display: none; }
+
     .panel-header {
       background: var(--tn-header);
       padding: 7px 10px;
@@ -125,7 +136,8 @@
       align-items: center;
     }
     .hdr-btn:hover { background: rgba(0,0,0,0.12); }
-    .hdr-btn svg   { width: 14px; height: 14px; }
+    .hdr-btn svg   { width: 14px; height: 14px; transition: transform 0.15s; }
+    .note-panel.collapsed #collapse-btn svg { transform: rotate(180deg); }
 
     .toolbar {
       display: flex;
@@ -133,7 +145,7 @@
       gap: 2px;
       padding: 4px 6px;
       background: var(--tn-toolbar);
-      border-bottom: 1px solid rgba(0,0,0,0.10);
+      border-bottom: 1px solid var(--tn-line);
       flex-shrink: 0;
     }
     .tb-btn {
@@ -146,19 +158,19 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #4E342E;
+      color: var(--tn-ink);
       font-family: Georgia, 'Times New Roman', serif;
       font-size: 14px;
       line-height: 1;
       padding: 0;
     }
-    .tb-btn:hover  { background: rgba(0,0,0,0.10); }
+    .tb-btn:hover  { background: var(--tn-hover); }
     .tb-btn.active { background: var(--tn-header); border-color: var(--tn-accent); }
     .tb-btn svg    { width: 15px; height: 15px; }
     .tb-sep {
       width: 1px;
       height: 16px;
-      background: rgba(0,0,0,0.18);
+      background: var(--tn-line);
       margin: 0 3px;
     }
 
@@ -170,7 +182,7 @@
       font-family: 'Segoe UI', system-ui, sans-serif;
       font-size: 13px;
       line-height: 1.55;
-      color: #333;
+      color: var(--tn-text);
       outline: none;
       min-height: var(--tn-min-h);
       max-height: 360px;
@@ -179,16 +191,27 @@
     }
     .note-editor:empty::before {
       content: attr(data-placeholder);
-      color: rgba(0,0,0,0.32);
+      color: var(--tn-placeholder);
       font-style: italic;
       pointer-events: none;
     }
     .note-editor ul, .note-editor ol { margin: 4px 0 4px 22px; }
     .note-editor li { margin: 2px 0; }
 
+    /* Checklist */
+    .note-editor ul.tn-checklist { list-style: none; margin: 4px 0 4px 4px; padding-left: 0; }
+    .note-editor ul.tn-checklist li { position: relative; padding-left: 22px; margin: 3px 0; }
+    .note-editor ul.tn-checklist li::before {
+      content: "\\2610";
+      position: absolute; left: 0; top: 0;
+      cursor: pointer; font-size: 15px; line-height: 1.4;
+    }
+    .note-editor ul.tn-checklist li[data-checked="true"]::before { content: "\\2611"; }
+    .note-editor ul.tn-checklist li[data-checked="true"] { text-decoration: line-through; opacity: 0.55; }
+
     .panel-footer {
       padding: 4px 12px;
-      border-top: 1px solid rgba(0,0,0,0.10);
+      border-top: 1px solid var(--tn-line);
       display: flex;
       justify-content: flex-end;
       flex-shrink: 0;
@@ -196,7 +219,7 @@
     .save-status {
       font-family: system-ui, sans-serif;
       font-size: 10px;
-      color: #8D6E63;
+      color: var(--tn-muted);
     }
   `;
   shadow.appendChild(style);
@@ -225,6 +248,12 @@
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
         </svg>
       </button>
+      <button class="hdr-btn" id="collapse-btn" title="Collapse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <polyline points="18 15 12 9 6 15"/>
+        </svg>
+      </button>
       <button class="hdr-btn" id="close-btn" title="Close">✕</button>
     </div>
     <div class="toolbar" id="toolbar">
@@ -248,6 +277,13 @@
           <rect x="5.5" y="3.2" width="9" height="1.6" rx="0.8"/>
           <rect x="5.5" y="7.2" width="9" height="1.6" rx="0.8"/>
           <rect x="5.5" y="11.2" width="9" height="1.6" rx="0.8"/>
+        </svg>
+      </button>
+      <button class="tb-btn" data-action="checklist" title="Checklist">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1.5" y="1.5" width="13" height="13" rx="2.5"/>
+          <path d="M4.5 8.2 L7 10.7 L11.7 5"/>
         </svg>
       </button>
     </div>
@@ -278,30 +314,51 @@
   shadow.appendChild(container);
 
   // --- Refs ---
-  const editor      = shadow.getElementById('editor');
-  const saveStatus  = shadow.getElementById('save-status');
+  const editor        = shadow.getElementById('editor');
+  const saveStatus    = shadow.getElementById('save-status');
   const closeBtn      = shadow.getElementById('close-btn');
   const settingsBtn   = shadow.getElementById('settings-btn');
   const eyedropperBtn = shadow.getElementById('eyedropper-btn');
-  const header      = shadow.getElementById('hdr');
-  const toolbar     = shadow.getElementById('toolbar');
+  const collapseBtn   = shadow.getElementById('collapse-btn');
+  const header        = shadow.getElementById('hdr');
+  const toolbar       = shadow.getElementById('toolbar');
 
   // --- Initial load: settings + saved note ---
   chrome.storage.local.get([STORAGE_KEY, SETTINGS_KEY], (result) => {
     applySettings(result[SETTINGS_KEY]);
     const saved = result[STORAGE_KEY];
     if (saved) editor.innerHTML = sanitize(looksLikeHTML(saved) ? saved : plainToHTML(saved));
+    updateBadge();
   });
 
   function applySettings(s) {
     s = Object.assign({}, DEFAULTS, s || {});
     currentColorFormat = s.colorFormat === 'rgb' ? 'rgb' : 'hex';
     const theme = THEMES[s.color] || THEMES.yellow;
-    root.style.setProperty('--tn-bg', theme.bg);
     root.style.setProperty('--tn-header', theme.header);
     root.style.setProperty('--tn-border', theme.border);
     root.style.setProperty('--tn-accent', theme.accent);
-    root.style.setProperty('--tn-toolbar', theme.toolbar);
+
+    if (s.darkMode) {
+      root.style.setProperty('--tn-bg', '#2a2a2e');
+      root.style.setProperty('--tn-toolbar', '#34343a');
+      root.style.setProperty('--tn-text', '#e8e8e8');
+      root.style.setProperty('--tn-muted', '#b0a8a4');
+      root.style.setProperty('--tn-placeholder', 'rgba(255,255,255,0.4)');
+      root.style.setProperty('--tn-ink', '#e0d8d4');
+      root.style.setProperty('--tn-line', 'rgba(255,255,255,0.14)');
+      root.style.setProperty('--tn-hover', 'rgba(255,255,255,0.10)');
+    } else {
+      root.style.setProperty('--tn-bg', theme.bg);
+      root.style.setProperty('--tn-toolbar', theme.toolbar);
+      root.style.setProperty('--tn-text', '#333');
+      root.style.setProperty('--tn-muted', '#8D6E63');
+      root.style.setProperty('--tn-placeholder', 'rgba(0,0,0,0.32)');
+      root.style.setProperty('--tn-ink', '#4E342E');
+      root.style.setProperty('--tn-line', 'rgba(0,0,0,0.12)');
+      root.style.setProperty('--tn-hover', 'rgba(0,0,0,0.10)');
+    }
+
     const size = SIZES[s.size] || SIZES.medium;
     root.style.setProperty('--tn-width', size.w + 'px');
     root.style.setProperty('--tn-min-h', size.h + 'px');
@@ -312,7 +369,7 @@
   function togglePanel(forceOpen) {
     const willShow = forceOpen ? true : panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !willShow);
-    if (willShow) editor.focus();
+    if (willShow && !panel.classList.contains('collapsed')) editor.focus();
   }
 
   toggleBtn.addEventListener('click', () => togglePanel());
@@ -320,6 +377,13 @@
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     panel.classList.add('hidden');
+  });
+
+  collapseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const collapsed = panel.classList.toggle('collapsed');
+    collapseBtn.title = collapsed ? 'Expand' : 'Collapse';
+    if (!collapsed) editor.focus();
   });
 
   settingsBtn.addEventListener('click', (e) => {
@@ -389,6 +453,7 @@
     if (changes[STORAGE_KEY] && shadow.activeElement !== editor) {
       const v = changes[STORAGE_KEY].newValue;
       editor.innerHTML = v ? sanitize(looksLikeHTML(v) ? v : plainToHTML(v)) : '';
+      updateBadge();
     }
   });
 
@@ -398,8 +463,56 @@
     if (!btn) return;
     e.preventDefault(); // keep the editor selection alive
     editor.focus();
-    document.execCommand(btn.dataset.cmd, false, null);
+    if (btn.dataset.action === 'checklist') {
+      toggleChecklist();
+    } else {
+      document.execCommand(btn.dataset.cmd, false, null);
+    }
     updateToolbarState();
+    scheduleSave();
+  });
+
+  // --- Checklist ---
+  function shadowSelection() {
+    return shadow.getSelection ? shadow.getSelection() : window.getSelection();
+  }
+  function currentListEl() {
+    const sel = shadowSelection();
+    let n = sel && sel.anchorNode;
+    if (!n) return null;
+    if (n.nodeType === 3) n = n.parentNode;
+    while (n && n !== editor) {
+      if (n.tagName === 'UL') return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+  function toggleChecklist() {
+    let ul = currentListEl();
+    if (ul) {
+      if (ul.classList.contains('tn-checklist')) {
+        ul.classList.remove('tn-checklist');
+        ul.querySelectorAll('li').forEach((li) => li.removeAttribute('data-checked'));
+      } else {
+        ul.classList.add('tn-checklist');
+      }
+    } else {
+      document.execCommand('insertUnorderedList', false, null);
+      ul = currentListEl();
+      if (ul) ul.classList.add('tn-checklist');
+    }
+  }
+
+  // Toggle a checklist item by clicking its checkbox (the left marker zone).
+  editor.addEventListener('click', (e) => {
+    const li = e.target.closest && e.target.closest('li');
+    if (!li) return;
+    const ul = li.parentElement;
+    if (!ul || !ul.classList.contains('tn-checklist')) return;
+    if (e.clientX - li.getBoundingClientRect().left > 22) return; // only the checkbox
+    if (li.getAttribute('data-checked') === 'true') li.removeAttribute('data-checked');
+    else li.setAttribute('data-checked', 'true');
+    e.preventDefault();
     scheduleSave();
   });
 
@@ -411,13 +524,22 @@
     saveTimer = setTimeout(() => {
       chrome.storage.local.set({ [STORAGE_KEY]: editor.innerHTML }, () => {
         saveStatus.textContent = 'Saved';
+        updateBadge();
       });
     }, 800);
   }
 
+  // Tell the service worker whether this tab's site has a (non-empty) note,
+  // so it can show a badge on the toolbar icon.
+  function updateBadge() {
+    try {
+      chrome.runtime.sendMessage({ type: 'noteBadge', hasNote: editor.textContent.trim().length > 0 });
+    } catch (_) {}
+  }
+
   editor.addEventListener('input', () => {
     // Keep the :empty placeholder working: browsers leave a stray <br> behind.
-    if (editor.textContent.trim() === '') editor.innerHTML = '';
+    if (editor.textContent.trim() === '' && !editor.querySelector('li')) editor.innerHTML = '';
     scheduleSave();
   });
 
@@ -425,13 +547,24 @@
   editor.addEventListener('mouseup', updateToolbarState);
 
   function updateToolbarState() {
-    ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach((cmd) => {
+    ['bold', 'italic', 'underline'].forEach((cmd) => {
       const btn = toolbar.querySelector(`[data-cmd="${cmd}"]`);
       if (!btn) return;
       let on = false;
       try { on = document.queryCommandState(cmd); } catch (_) {}
       btn.classList.toggle('active', on);
     });
+    let ol = false;
+    try { ol = document.queryCommandState('insertOrderedList'); } catch (_) {}
+    const olBtn = toolbar.querySelector('[data-cmd="insertOrderedList"]');
+    if (olBtn) olBtn.classList.toggle('active', ol);
+
+    const ul = currentListEl();
+    const inChecklist = !!(ul && ul.classList.contains('tn-checklist'));
+    const ulBtn = toolbar.querySelector('[data-cmd="insertUnorderedList"]');
+    const clBtn = toolbar.querySelector('[data-action="checklist"]');
+    if (ulBtn) ulBtn.classList.toggle('active', !!ul && !inChecklist);
+    if (clBtn) clBtn.classList.toggle('active', inChecklist);
   }
 
   // --- Drag ---
@@ -475,11 +608,20 @@
   function plainToHTML(str) {
     return escapeHTML(str).replace(/\n/g, '<br>');
   }
-  // Strip everything but basic formatting tags and drop all attributes,
-  // so imported/synced notes can't smuggle scripts or event handlers.
+  // Keep only basic formatting tags (plus checklist markup), dropping all
+  // other attributes, so imported/synced notes can't smuggle scripts.
   function sanitize(html) {
     const ALLOWED = new Set(['B','STRONG','I','EM','U','UL','OL','LI','BR','DIV','SPAN','P']);
     const body = new DOMParser().parseFromString(html, 'text/html').body;
+    function keepAttrs(src, el) {
+      if (src.tagName === 'UL' && src.getAttribute('class') === 'tn-checklist') {
+        el.setAttribute('class', 'tn-checklist');
+      }
+      if (src.tagName === 'LI') {
+        const dc = src.getAttribute('data-checked');
+        if (dc === 'true') el.setAttribute('data-checked', 'true');
+      }
+    }
     function clean(node) {
       const frag = document.createDocumentFragment();
       node.childNodes.forEach((child) => {
@@ -489,6 +631,7 @@
           const inner = clean(child);
           if (ALLOWED.has(child.tagName)) {
             const el = document.createElement(child.tagName.toLowerCase());
+            keepAttrs(child, el);
             el.appendChild(inner);
             frag.appendChild(el);
           } else {

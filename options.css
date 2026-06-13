@@ -6,8 +6,24 @@
   --ink: #1f2330;
   --muted: #6b7280;
   --line: #e5e7eb;
+  --row-bg: #fafbfc;
+  --input-bg: #ffffff;
+  --btn-bg: #ffffff;
+  --btn-hover: #f0f1f3;
   --accent: #F9A825;
   --accent-dark: #E65100;
+}
+
+body.dark {
+  --bg: #1c1d22;
+  --card: #26272e;
+  --ink: #e8e8ea;
+  --muted: #a0a3ab;
+  --line: #3a3c44;
+  --row-bg: #2d2f37;
+  --input-bg: #2d2f37;
+  --btn-bg: #30323a;
+  --btn-hover: #3a3c45;
 }
 
 body {
@@ -16,6 +32,7 @@ body {
   color: var(--ink);
   line-height: 1.5;
   padding: 0 16px 48px;
+  transition: background 0.15s, color 0.15s;
 }
 
 .page-header {
@@ -59,7 +76,7 @@ main { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; 
 }
 .swatch-name { display: block; text-align: center; font-size: 11px; color: var(--muted); margin-top: 4px; }
 .swatch input:checked + .swatch-chip {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink);
   transform: translateY(-1px);
 }
 .swatch:hover .swatch-chip { transform: translateY(-1px); }
@@ -70,10 +87,24 @@ select {
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--input-bg);
+  color: var(--ink);
   min-width: 220px;
   cursor: pointer;
 }
+
+/* search */
+.search-input {
+  font: inherit;
+  width: 100%;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--ink);
+}
+.search-input::placeholder { color: var(--muted); }
 
 /* toggle row */
 .field-row { display: flex; align-items: center; gap: 14px; }
@@ -99,7 +130,7 @@ select {
   padding: 11px 13px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: #fafbfc;
+  background: var(--row-bg);
 }
 .note-info { flex: 1; min-width: 0; }
 .note-host { font-size: 13px; font-weight: 700; }
@@ -114,10 +145,10 @@ select {
 .btn {
   font: inherit; font-size: 13px; font-weight: 600;
   padding: 7px 13px; border-radius: 8px;
-  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border: 1px solid var(--line); background: var(--btn-bg); color: var(--ink);
   cursor: pointer; transition: background 0.12s, border-color 0.12s;
 }
-.btn:hover { background: #f0f1f3; }
+.btn:hover { background: var(--btn-hover); }
 .btn-primary { background: var(--accent); border-color: var(--accent-dark); color: #3E2723; }
 .btn-primary:hover { background: var(--accent-dark); color: #fff; }
 .btn-sm { padding: 5px 10px; font-size: 12px; }
@@ -141,7 +172,8 @@ select {
 }
 .modal-backdrop.hidden { display: none; }
 .modal {
-  background: #fff; border-radius: 12px; width: 100%; max-width: 460px;
+  background: var(--card); color: var(--ink);
+  border-radius: 12px; width: 100%; max-width: 460px;
   max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;
   box-shadow: 0 12px 40px rgba(0,0,0,0.3);
 }
@@ -153,3 +185,10 @@ select {
 .hdr-x:hover { color: var(--ink); }
 .modal-body { padding: 16px 18px; overflow-y: auto; font-size: 14px; line-height: 1.6; }
 .modal-body ul, .modal-body ol { margin: 6px 0 6px 22px; }
+
+/* checklist rendering in the view modal (read-only) */
+.modal-body ul.tn-checklist { list-style: none; margin-left: 2px; padding-left: 0; }
+.modal-body ul.tn-checklist li { position: relative; padding-left: 24px; margin: 4px 0; }
+.modal-body ul.tn-checklist li::before { content: "\2610"; position: absolute; left: 0; }
+.modal-body ul.tn-checklist li[data-checked="true"]::before { content: "\2611"; }
+.modal-body ul.tn-checklist li[data-checked="true"] { text-decoration: line-through; opacity: 0.6; }
