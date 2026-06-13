@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tab Notes — Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <header class="page-header">
+    <div class="brand">
+      <span class="brand-mark">📝</span>
+      <h1>Tab Notes</h1>
+    </div>
+    <p class="tagline">Settings &amp; saved notes</p>
+  </header>
+
+  <main>
+    <!-- Appearance -->
+    <section class="card">
+      <h2>Appearance</h2>
+
+      <div class="field">
+        <label class="field-label">Note color</label>
+        <div class="swatches" id="color-swatches">
+          <label class="swatch" data-color="yellow">
+            <input type="radio" name="color" value="yellow">
+            <span class="swatch-chip" style="--c:#FFC107;--b:#E65100;"></span>
+            <span class="swatch-name">Yellow</span>
+          </label>
+          <label class="swatch" data-color="pink">
+            <input type="radio" name="color" value="pink">
+            <span class="swatch-chip" style="--c:#F48FB1;--b:#AD1457;"></span>
+            <span class="swatch-name">Pink</span>
+          </label>
+          <label class="swatch" data-color="blue">
+            <input type="radio" name="color" value="blue">
+            <span class="swatch-chip" style="--c:#64B5F6;--b:#0D47A1;"></span>
+            <span class="swatch-name">Blue</span>
+          </label>
+          <label class="swatch" data-color="green">
+            <input type="radio" name="color" value="green">
+            <span class="swatch-chip" style="--c:#81C784;--b:#1B5E20;"></span>
+            <span class="swatch-name">Green</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="size-select">Default note size</label>
+        <select id="size-select">
+          <option value="small">Small (240 × 150)</option>
+          <option value="medium">Medium (270 × 180)</option>
+          <option value="large">Large (320 × 240)</option>
+        </select>
+      </div>
+
+      <div class="field field-row">
+        <label class="switch">
+          <input type="checkbox" id="autoshow-toggle">
+          <span class="slider"></span>
+        </label>
+        <div class="field-text">
+          <span class="field-label">Show the note button on every site</span>
+          <span class="field-hint">When off, the floating button stays hidden — open a note with the toolbar icon instead.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Saved notes -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Saved notes <span class="count" id="note-count"></span></h2>
+      </div>
+      <div id="notes-list" class="notes-list">
+        <p class="empty" id="notes-empty">Loading…</p>
+      </div>
+    </section>
+
+    <!-- Backup -->
+    <section class="card">
+      <h2>Backup</h2>
+      <p class="field-hint" style="margin-bottom:12px;">
+        Notes are stored locally on this machine only. Export to keep a backup or move them to another computer.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="export-btn">⬇ Export all notes</button>
+        <button class="btn" id="import-btn">⬆ Import notes</button>
+        <input type="file" id="import-file" accept="application/json" hidden>
+      </div>
+      <p class="status" id="backup-status"></p>
+    </section>
+  </main>
+
+  <footer class="page-footer">Tab Notes · stored locally with your browser</footer>
+
+  <!-- View-note modal -->
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="modal">
+      <div class="modal-head">
+        <span id="modal-title"></span>
+        <button class="hdr-x" id="modal-close" title="Close">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

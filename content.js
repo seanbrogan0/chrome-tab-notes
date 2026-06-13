@@ -1,7 +1,22 @@
 (function () {
   if (document.getElementById('__tab-notes-root__')) return;
 
-  const STORAGE_KEY = 'tab_notes_v1_' + location.hostname;
+  const STORAGE_KEY  = 'tab_notes_v1_' + location.hostname;
+  const SETTINGS_KEY = 'tab_notes_settings';
+
+  const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true };
+
+  const THEMES = {
+    yellow: { bg: '#FFFDE7', header: '#FFC107', border: '#F9A825', accent: '#E65100', toolbar: '#FFF9C4' },
+    pink:   { bg: '#FCE4EC', header: '#F48FB1', border: '#EC407A', accent: '#AD1457', toolbar: '#F8BBD0' },
+    blue:   { bg: '#E3F2FD', header: '#64B5F6', border: '#1E88E5', accent: '#0D47A1', toolbar: '#BBDEFB' },
+    green:  { bg: '#E8F5E9', header: '#81C784', border: '#43A047', accent: '#1B5E20', toolbar: '#C8E6C9' },
+  };
+  const SIZES = {
+    small:  { w: 240, h: 150 },
+    medium: { w: 270, h: 180 },
+    large:  { w: 320, h: 240 },
+  };
 
   // --- Shadow host ---
   const root = document.createElement('div');
@@ -20,6 +35,15 @@
   // --- Styles ---
   const style = document.createElement('style');
   style.textContent = `
+    :host {
+      --tn-bg: #FFFDE7;
+      --tn-header: #FFC107;
+      --tn-border: #F9A825;
+      --tn-accent: #E65100;
+      --tn-toolbar: #FFF9C4;
+      --tn-width: 270px;
+      --tn-min-h: 180px;
+    }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
     .container {
@@ -33,8 +57,8 @@
       width: 44px;
       height: 44px;
       border-radius: 50%;
-      background: #FFC107;
-      border: 2px solid #E65100;
+      background: var(--tn-header);
+      border: 2px solid var(--tn-accent);
       box-shadow: 0 2px 8px rgba(0,0,0,0.35);
       cursor: pointer;
       display: flex;
@@ -48,11 +72,11 @@
     .toggle-btn svg    { width: 22px; height: 22px; }
 
     .note-panel {
-      width: 270px;
-      background: #FFFDE7;
-      border: 1px solid #F9A825;
+      width: var(--tn-width);
+      background: var(--tn-bg);
+      border: 1px solid var(--tn-border);
       border-radius: 5px;
-      box-shadow: 3px 3px 0 #F9A825, 5px 5px 16px rgba(0,0,0,0.22);
+      box-shadow: 3px 3px 0 var(--tn-border), 5px 5px 16px rgba(0,0,0,0.22);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -65,11 +89,11 @@
     }
 
     .panel-header {
-      background: #FFC107;
+      background: var(--tn-header);
       padding: 7px 10px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       cursor: grab;
       user-select: none;
       flex-shrink: 0;
@@ -87,27 +111,28 @@
       white-space: nowrap;
     }
 
-    .close-btn {
+    .hdr-btn {
       background: none;
       border: none;
       cursor: pointer;
       color: #3E2723;
-      font-size: 15px;
+      font-size: 14px;
       line-height: 1;
       padding: 2px 5px;
       border-radius: 3px;
       display: flex;
       align-items: center;
     }
-    .close-btn:hover { background: rgba(0,0,0,0.12); }
+    .hdr-btn:hover { background: rgba(0,0,0,0.12); }
+    .hdr-btn svg   { width: 14px; height: 14px; }
 
     .toolbar {
       display: flex;
       align-items: center;
       gap: 2px;
       padding: 4px 6px;
-      background: #FFF9C4;
-      border-bottom: 1px solid rgba(249,168,37,0.55);
+      background: var(--tn-toolbar);
+      border-bottom: 1px solid rgba(0,0,0,0.10);
       flex-shrink: 0;
     }
     .tb-btn {
@@ -126,13 +151,13 @@
       line-height: 1;
       padding: 0;
     }
-    .tb-btn:hover  { background: rgba(249,168,37,0.30); }
-    .tb-btn.active { background: #FFC107; border-color: #E65100; }
+    .tb-btn:hover  { background: rgba(0,0,0,0.10); }
+    .tb-btn.active { background: var(--tn-header); border-color: var(--tn-accent); }
     .tb-btn svg    { width: 15px; height: 15px; }
     .tb-sep {
       width: 1px;
       height: 16px;
-      background: rgba(249,168,37,0.7);
+      background: rgba(0,0,0,0.18);
       margin: 0 3px;
     }
 
@@ -146,14 +171,14 @@
       line-height: 1.55;
       color: #333;
       outline: none;
-      min-height: 180px;
+      min-height: var(--tn-min-h);
       max-height: 360px;
       overflow-y: auto;
       word-wrap: break-word;
     }
     .note-editor:empty::before {
       content: attr(data-placeholder);
-      color: #C6B96B;
+      color: rgba(0,0,0,0.32);
       font-style: italic;
       pointer-events: none;
     }
@@ -162,7 +187,7 @@
 
     .panel-footer {
       padding: 4px 12px;
-      border-top: 1px solid rgba(249,168,37,0.5);
+      border-top: 1px solid rgba(0,0,0,0.10);
       display: flex;
       justify-content: flex-end;
       flex-shrink: 0;
@@ -184,7 +209,14 @@
   panel.innerHTML = `
     <div class="panel-header" id="hdr">
       <span class="site-name">${escapeHTML(location.hostname)}</span>
-      <button class="close-btn" id="close-btn" title="Close">✕</button>
+      <button class="hdr-btn" id="settings-btn" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+      <button class="hdr-btn" id="close-btn" title="Close">✕</button>
     </div>
     <div class="toolbar" id="toolbar">
       <button class="tb-btn" data-cmd="bold" title="Bold (Ctrl+B)" style="font-weight:700;">B</button>
@@ -237,35 +269,72 @@
   shadow.appendChild(container);
 
   // --- Refs ---
-  const editor     = shadow.getElementById('editor');
-  const saveStatus = shadow.getElementById('save-status');
-  const closeBtn   = shadow.getElementById('close-btn');
-  const header     = shadow.getElementById('hdr');
-  const toolbar    = shadow.getElementById('toolbar');
+  const editor      = shadow.getElementById('editor');
+  const saveStatus  = shadow.getElementById('save-status');
+  const closeBtn    = shadow.getElementById('close-btn');
+  const settingsBtn = shadow.getElementById('settings-btn');
+  const header      = shadow.getElementById('hdr');
+  const toolbar     = shadow.getElementById('toolbar');
 
-  // --- Load saved note ---
-  chrome.storage.local.get(STORAGE_KEY, (result) => {
+  // --- Initial load: settings + saved note ---
+  chrome.storage.local.get([STORAGE_KEY, SETTINGS_KEY], (result) => {
+    applySettings(result[SETTINGS_KEY]);
     const saved = result[STORAGE_KEY];
-    if (saved) editor.innerHTML = looksLikeHTML(saved) ? saved : plainToHTML(saved);
+    if (saved) editor.innerHTML = sanitize(looksLikeHTML(saved) ? saved : plainToHTML(saved));
   });
 
-  // --- Toggle ---
-  toggleBtn.addEventListener('click', () => {
-    const isHidden = panel.classList.toggle('hidden');
-    if (!isHidden) editor.focus();
-  });
+  function applySettings(s) {
+    s = Object.assign({}, DEFAULTS, s || {});
+    const theme = THEMES[s.color] || THEMES.yellow;
+    root.style.setProperty('--tn-bg', theme.bg);
+    root.style.setProperty('--tn-header', theme.header);
+    root.style.setProperty('--tn-border', theme.border);
+    root.style.setProperty('--tn-accent', theme.accent);
+    root.style.setProperty('--tn-toolbar', theme.toolbar);
+    const size = SIZES[s.size] || SIZES.medium;
+    root.style.setProperty('--tn-width', size.w + 'px');
+    root.style.setProperty('--tn-min-h', size.h + 'px');
+    toggleBtn.style.display = s.autoShowButton ? 'flex' : 'none';
+  }
+
+  // --- Toggle (button + toolbar icon message) ---
+  function togglePanel(forceOpen) {
+    const willShow = forceOpen ? true : panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willShow);
+    if (willShow) editor.focus();
+  }
+
+  toggleBtn.addEventListener('click', () => togglePanel());
 
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     panel.classList.add('hidden');
   });
 
+  settingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    chrome.runtime.sendMessage({ type: 'openOptions' });
+  });
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === 'toggleNote') togglePanel();
+  });
+
+  // --- Live updates from the options page / other tabs ---
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes[SETTINGS_KEY]) applySettings(changes[SETTINGS_KEY].newValue);
+    if (changes[STORAGE_KEY] && shadow.activeElement !== editor) {
+      const v = changes[STORAGE_KEY].newValue;
+      editor.innerHTML = v ? sanitize(looksLikeHTML(v) ? v : plainToHTML(v)) : '';
+    }
+  });
+
   // --- Toolbar formatting ---
   toolbar.addEventListener('mousedown', (e) => {
-    // Keep the editor selection alive when a toolbar button is pressed.
     const btn = e.target.closest('.tb-btn');
     if (!btn) return;
-    e.preventDefault();
+    e.preventDefault(); // keep the editor selection alive
     editor.focus();
     document.execCommand(btn.dataset.cmd, false, null);
     updateToolbarState();
@@ -286,9 +355,7 @@
 
   editor.addEventListener('input', () => {
     // Keep the :empty placeholder working: browsers leave a stray <br> behind.
-    if (editor.textContent.trim() === '' && !editor.querySelector('img')) {
-      editor.innerHTML = '';
-    }
+    if (editor.textContent.trim() === '') editor.innerHTML = '';
     scheduleSave();
   });
 
@@ -296,8 +363,7 @@
   editor.addEventListener('mouseup', updateToolbarState);
 
   function updateToolbarState() {
-    const cmds = ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'];
-    cmds.forEach((cmd) => {
+    ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach((cmd) => {
       const btn = toolbar.querySelector(`[data-cmd="${cmd}"]`);
       if (!btn) return;
       let on = false;
@@ -307,21 +373,16 @@
   }
 
   // --- Drag ---
-  let dragging = false;
-  let dragOffsetX = 0;
-  let dragOffsetY = 0;
+  let dragging = false, dragOffsetX = 0, dragOffsetY = 0;
 
   header.addEventListener('mousedown', (e) => {
-    if (e.target.id === 'close-btn') return;
+    if (e.target.closest('.hdr-btn')) return;
     e.preventDefault();
-
     const rect = root.getBoundingClientRect();
-    // Switch from bottom/right anchoring to top/left for free dragging
     root.style.right  = 'auto';
     root.style.bottom = 'auto';
     root.style.top    = rect.top  + 'px';
     root.style.left   = rect.left + 'px';
-
     dragOffsetX = e.clientX - rect.left;
     dragOffsetY = e.clientY - rect.top;
     dragging = true;
@@ -332,10 +393,8 @@
     if (!dragging) return;
     const maxLeft = window.innerWidth  - root.offsetWidth  - 4;
     const maxTop  = window.innerHeight - root.offsetHeight - 4;
-    const newLeft = Math.max(4, Math.min(maxLeft, e.clientX - dragOffsetX));
-    const newTop  = Math.max(4, Math.min(maxTop,  e.clientY - dragOffsetY));
-    root.style.left = newLeft + 'px';
-    root.style.top  = newTop  + 'px';
+    root.style.left = Math.max(4, Math.min(maxLeft, e.clientX - dragOffsetX)) + 'px';
+    root.style.top  = Math.max(4, Math.min(maxTop,  e.clientY - dragOffsetY)) + 'px';
   });
 
   document.addEventListener('mouseup', () => {
@@ -353,5 +412,32 @@
   }
   function plainToHTML(str) {
     return escapeHTML(str).replace(/\n/g, '<br>');
+  }
+  // Strip everything but basic formatting tags and drop all attributes,
+  // so imported/synced notes can't smuggle scripts or event handlers.
+  function sanitize(html) {
+    const ALLOWED = new Set(['B','STRONG','I','EM','U','UL','OL','LI','BR','DIV','SPAN','P']);
+    const body = new DOMParser().parseFromString(html, 'text/html').body;
+    function clean(node) {
+      const frag = document.createDocumentFragment();
+      node.childNodes.forEach((child) => {
+        if (child.nodeType === 3) {
+          frag.appendChild(document.createTextNode(child.nodeValue));
+        } else if (child.nodeType === 1) {
+          const inner = clean(child);
+          if (ALLOWED.has(child.tagName)) {
+            const el = document.createElement(child.tagName.toLowerCase());
+            el.appendChild(inner);
+            frag.appendChild(el);
+          } else {
+            frag.appendChild(inner); // unwrap disallowed tag, keep its text
+          }
+        }
+      });
+      return frag;
+    }
+    const out = document.createElement('div');
+    out.appendChild(clean(body));
+    return out.innerHTML;
   }
 })();

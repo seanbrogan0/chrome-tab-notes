@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tab Notes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Keep sticky notes on any website, persisted per domain.",
   "icons": {
     "16": "icons/icon16.png",
@@ -9,6 +9,16 @@
     "128": "icons/icon128.png"
   },
   "permissions": ["storage"],
+  "action": {
+    "default_title": "Toggle Tab Notes on this page"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
