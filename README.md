@@ -31,6 +31,7 @@ That's it — visit any website and look for the amber button in the bottom-righ
 ## Using it
 
 - **Open a note:** click the floating sticky-pad button in the bottom-right corner, or click the **Tab Notes toolbar icon** to toggle the note on the current tab. A dot on the toolbar icon means the current site already has a note.
+- **Keyboard shortcut:** press **Alt+Shift+N** to show or hide the note on the current tab. Change it at `chrome://extensions/shortcuts`.
 - **Format text:** use the toolbar inside the note (Bold / Italic / Underline / bullet list / numbered list).
 - **Make a checklist:** click the checkbox button in the toolbar to turn the current line into a to-do list; press Enter for the next item, and click a box to tick it off.
 - **Pick a color:** click the eyedropper icon in the note's header, then click any color on the page — its code is appended to the note on its own line. Choose Hex or RGB output in settings.

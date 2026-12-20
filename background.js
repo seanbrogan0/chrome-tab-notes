@@ -9,12 +9,24 @@ const ACCENTS = {
   green:  '#1B5E20',
 };
 
-chrome.action.onClicked.addListener((tab) => {
+// Ask the tab's content script to show/hide its note.
+function toggleNoteInTab(tab) {
   if (!tab || !tab.id) return;
   chrome.tabs.sendMessage(tab.id, { type: 'toggleNote' }).catch(() => {
     // No content script on this page (e.g. chrome:// or the page predates
     // install). Nothing to toggle — fail quietly.
   });
+}
+
+chrome.action.onClicked.addListener(toggleNoteInTab);
+
+// Keyboard shortcut (default Alt+Shift+N, user-changeable at
+// chrome://extensions/shortcuts). Older Chrome versions don't pass the tab,
+// so fall back to looking up the active one.
+chrome.commands.onCommand.addListener((command, tab) => {
+  if (command !== 'toggle-note') return;
+  if (tab && tab.id) return toggleNoteInTab(tab);
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => toggleNoteInTab(tabs[0]));
 });
 
 chrome.runtime.onMessage.addListener((msg, sender) => {

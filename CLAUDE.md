@@ -32,6 +32,13 @@ The extension has four runtime contexts that communicate via `chrome.storage.loc
 - **Settings key**: `tab_notes_settings` — single object with fields `color`, `size`, `autoShowButton`, `colorFormat`, `darkMode`
 - **Defaults**: `{ color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex', darkMode: false }`
 
+## Saving and multi-tab conflicts
+
+- Edits save 800ms after typing stops, and are flushed immediately on close, `pagehide` and `visibilitychange` (hidden)
+- An emptied note is removed from storage, not stored as an empty string
+- `content.js` tracks `lastSynced` (value it last loaded or wrote) and `remoteValue` (latest value seen via `onChanged`). If they differ while there are unsaved edits, saving pauses and a conflict bar offers "Load theirs" / "Keep mine"
+- Key events are stopped at the shadow container so page shortcuts don't fire while typing in the note
+
 ## Shadow DOM isolation
 
 All UI for the sticky note lives inside a Shadow DOM attached to `#__tab-notes-root__`. This means:
@@ -47,6 +54,7 @@ Both `content.js` and `options.js` contain an identical `sanitize()` function. I
 
 - Content script → background: `chrome.runtime.sendMessage({ type: 'openOptions' })` or `{ type: 'noteBadge', hasNote: bool }`
 - Background → content script: `chrome.tabs.sendMessage(tabId, { type: 'toggleNote' })`
+- Keyboard shortcut: the `toggle-note` command (manifest `commands`, default Alt+Shift+N) is handled in `background.js` and sends the same `toggleNote` message
 - Options page changes propagate to open content scripts via `chrome.storage.onChanged`
 
 ## Themes and sizes

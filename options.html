@@ -126,6 +126,28 @@
     </div>
   </div>
 
+  <!-- Import confirmation modal -->
+  <div class="modal-backdrop hidden" id="import-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <span>Import notes</span>
+        <button class="hdr-x" id="import-close" title="Cancel">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="import-summary"></p>
+        <label class="import-opt hidden" id="import-settings-row">
+          <input type="checkbox" id="import-settings">
+          Also replace my settings with the ones in this backup
+        </label>
+        <div class="btn-row import-actions">
+          <button class="btn btn-primary" id="import-overwrite">Overwrite matches</button>
+          <button class="btn" id="import-keep">Keep existing</button>
+          <button class="btn" id="import-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="options.js"></script>
 </body>
 </html>

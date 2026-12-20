@@ -192,3 +192,8 @@ select {
 .modal-body ul.tn-checklist li::before { content: "\2610"; position: absolute; left: 0; }
 .modal-body ul.tn-checklist li[data-checked="true"]::before { content: "\2611"; }
 .modal-body ul.tn-checklist li[data-checked="true"] { text-decoration: line-through; opacity: 0.6; }
+
+/* import confirmation */
+.import-opt { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; cursor: pointer; }
+.import-opt.hidden { display: none; }
+.import-actions { margin-top: 16px; }

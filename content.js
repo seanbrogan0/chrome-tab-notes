@@ -209,6 +209,32 @@
     .note-editor ul.tn-checklist li[data-checked="true"]::before { content: "\\2611"; }
     .note-editor ul.tn-checklist li[data-checked="true"] { text-decoration: line-through; opacity: 0.55; }
 
+    /* Shown when another tab saved this site's note while we had unsaved edits */
+    .conflict-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      background: var(--tn-toolbar);
+      border-bottom: 1px solid var(--tn-accent);
+      font-family: system-ui, sans-serif;
+      font-size: 11px;
+      color: var(--tn-text);
+      flex-shrink: 0;
+    }
+    .conflict-bar.hidden { display: none; }
+    .conflict-bar span { flex: 1; }
+    .conflict-bar button {
+      font: inherit;
+      padding: 2px 7px;
+      border: 1px solid var(--tn-accent);
+      border-radius: 3px;
+      background: transparent;
+      color: var(--tn-text);
+      cursor: pointer;
+    }
+    .conflict-bar button:hover { background: var(--tn-hover); }
+
     .panel-footer {
       padding: 4px 12px;
       border-top: 1px solid var(--tn-line);
@@ -287,6 +313,11 @@
         </svg>
       </button>
     </div>
+    <div class="conflict-bar hidden" id="conflict-bar">
+      <span>Changed in another tab</span>
+      <button id="load-theirs-btn" title="Discard your unsaved edits and load the other tab's version">Load theirs</button>
+      <button id="keep-mine-btn" title="Overwrite the other tab's version with yours">Keep mine</button>
+    </div>
     <div class="note-editor" id="editor" contenteditable="true"
       data-placeholder="Notes about ${escapeHTML(location.hostname)}…"></div>
     <div class="panel-footer">
@@ -322,13 +353,22 @@
   const collapseBtn   = shadow.getElementById('collapse-btn');
   const header        = shadow.getElementById('hdr');
   const toolbar       = shadow.getElementById('toolbar');
+  const conflictBar   = shadow.getElementById('conflict-bar');
+  const loadTheirsBtn = shadow.getElementById('load-theirs-btn');
+  const keepMineBtn   = shadow.getElementById('keep-mine-btn');
+
+  // --- Keep keystrokes inside the note ---
+  // Key events typed in the note would otherwise bubble out of the shadow
+  // root, where the page sees them retargeted to the (non-editable) host div
+  // and fires its own single-key shortcuts (e.g. "k" pauses YouTube).
+  // Default actions (typing, Ctrl+B, browser shortcuts) are unaffected.
+  ['keydown', 'keypress', 'keyup'].forEach((type) =>
+    container.addEventListener(type, (e) => e.stopPropagation()));
 
   // --- Initial load: settings + saved note ---
   chrome.storage.local.get([STORAGE_KEY, SETTINGS_KEY], (result) => {
     applySettings(result[SETTINGS_KEY]);
-    const saved = result[STORAGE_KEY];
-    if (saved) editor.innerHTML = sanitize(looksLikeHTML(saved) ? saved : plainToHTML(saved));
-    updateBadge();
+    loadValue(result[STORAGE_KEY] || '');
   });
 
   function applySettings(s) {
@@ -376,7 +416,7 @@
   function togglePanel(forceOpen) {
     const willShow = forceOpen ? true : panel.classList.contains('hidden');
     panel.classList.toggle('hidden', !willShow);
-    if (!willShow) snapToCorner();
+    if (!willShow) { saveNow(); snapToCorner(); }
     if (willShow && !panel.classList.contains('collapsed')) editor.focus();
   }
 
@@ -385,6 +425,7 @@
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     panel.classList.add('hidden');
+    saveNow();
     snapToCorner();
   });
 
@@ -454,7 +495,7 @@
   function flashStatus(msg) {
     saveStatus.textContent = msg;
     clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => { saveStatus.textContent = 'Saved'; }, 2200);
+    statusTimer = setTimeout(setIdleStatus, 2200);
   }
 
   chrome.runtime.onMessage.addListener((msg) => {
@@ -465,10 +506,17 @@
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes[SETTINGS_KEY]) applySettings(changes[SETTINGS_KEY].newValue);
-    if (changes[STORAGE_KEY] && shadow.activeElement !== editor) {
-      const v = changes[STORAGE_KEY].newValue;
-      editor.innerHTML = v ? sanitize(looksLikeHTML(v) ? v : plainToHTML(v)) : '';
-      updateBadge();
+    if (changes[STORAGE_KEY]) {
+      const v = changes[STORAGE_KEY].newValue || '';
+      remoteValue = v;
+      if (v === lastSynced) {
+        // Our own save echoing back, or the other tab ended up where we are.
+        if (conflict) { hideConflict(); if (dirty) scheduleSave(); }
+      } else if (dirty) {
+        showConflict(); // we have unsaved edits: let the user decide
+      } else {
+        loadValue(v);   // nothing to lose: just take the newer version
+      }
     }
   });
 
@@ -531,18 +579,82 @@
     scheduleSave();
   });
 
-  // --- Save (debounced 800ms) ---
+  // --- Save (debounced 800ms, flushed when the note or page is hidden) ---
+  // lastSynced:  the stored value this editor last loaded or wrote.
+  // remoteValue: the latest stored value seen (initial load / onChanged).
+  // If they differ when we go to save, another tab saved in the meantime, so
+  // saving is paused and the conflict bar asks the user which version wins.
+  let lastSynced  = '';
+  let remoteValue = '';
+  let dirty    = false;
+  let conflict = false;
   let saveTimer;
+
   function scheduleSave() {
-    saveStatus.textContent = 'Saving…';
+    dirty = true;
+    setIdleStatus();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      chrome.storage.local.set({ [STORAGE_KEY]: editor.innerHTML }, () => {
-        saveStatus.textContent = 'Saved';
-        updateBadge();
-      });
-    }, 800);
+    saveTimer = setTimeout(saveNow, 800);
   }
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    if (!dirty) return;
+    if (remoteValue !== lastSynced) { showConflict(); return; }
+
+    // An emptied note is removed rather than stored as an empty entry.
+    const isEmpty = editor.textContent.trim() === '' && !editor.querySelector('li');
+    const value = isEmpty ? '' : editor.innerHTML;
+    // Record before writing so our own onChanged echo is recognised.
+    lastSynced = remoteValue = value;
+    dirty = false;
+    const done = () => { setIdleStatus(); updateBadge(); };
+    if (isEmpty) chrome.storage.local.remove(STORAGE_KEY, done);
+    else chrome.storage.local.set({ [STORAGE_KEY]: value }, done);
+  }
+
+  // Replace the editor contents with a stored value (raw, pre-sanitize).
+  function loadValue(v) {
+    editor.innerHTML = v ? sanitize(looksLikeHTML(v) ? v : plainToHTML(v)) : '';
+    lastSynced = remoteValue = v;
+    dirty = false;
+    hideConflict();
+    updateBadge();
+  }
+
+  function setIdleStatus() {
+    saveStatus.textContent = conflict ? 'Not saved' : dirty ? 'Saving…' : 'Saved';
+  }
+
+  // --- Conflict bar ---
+  function showConflict() {
+    conflict = true;
+    conflictBar.classList.remove('hidden');
+    setIdleStatus();
+  }
+  function hideConflict() {
+    conflict = false;
+    conflictBar.classList.add('hidden');
+    setIdleStatus();
+  }
+  loadTheirsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    loadValue(remoteValue);
+  });
+  keepMineBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lastSynced = remoteValue; // accept that we are overwriting their version
+    hideConflict();
+    dirty = true;
+    saveNow();
+  });
+
+  // Flush pending edits if the tab is closed, navigated away or backgrounded,
+  // so the last 800ms of typing isn't lost.
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveNow();
+  });
 
   // Tell the service worker whether this tab's site has a (non-empty) note,
   // so it can show a badge on the toolbar icon.

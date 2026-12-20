@@ -15,6 +15,12 @@
   "action": {
     "default_title": "Toggle Tab Notes on this page"
   },
+  "commands": {
+    "toggle-note": {
+      "suggested_key": { "default": "Alt+Shift+N" },
+      "description": "Show or hide the note on this page"
+    }
+  },
   "background": {
     "service_worker": "background.js"
   },

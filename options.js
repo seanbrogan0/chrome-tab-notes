@@ -161,26 +161,108 @@ $('import-file').addEventListener('change', (e) => {
       return setStatus('No notes found in that file.', 'err');
     }
 
-    const writes = {};
-    let count = 0;
+    // Sanitize incoming notes, skipping non-strings and blank notes.
+    const incoming = {};
     Object.keys(notes).forEach((host) => {
       if (typeof notes[host] !== 'string') return;
-      writes[NOTE_PREFIX + host] = sanitize(notes[host]);
-      count++;
+      const html = sanitize(notes[host]);
+      if (!isBlank(html)) incoming[host] = html;
     });
-    if (data.settings && typeof data.settings === 'object') {
-      writes[SETTINGS_KEY] = Object.assign({}, DEFAULTS, data.settings);
+    const settings = data.settings && typeof data.settings === 'object'
+      ? normalizeSettings(data.settings) : null;
+
+    if (!Object.keys(incoming).length && !settings) {
+      return setStatus('No notes found in that file.', 'err');
     }
 
-    chrome.storage.local.set(writes, () => {
-      setStatus(`Imported ${count} note(s).`, 'ok');
-      loadSettings();
-      renderNotes();
+    // Work out what would be added vs overwritten, then ask before writing.
+    getAllNotes((existing) => {
+      const hosts = Object.keys(incoming);
+      const clashes = hosts.filter((h) => !isBlank(existing[h]) && existing[h] !== incoming[h]);
+      const added = hosts.filter((h) => isBlank(existing[h]));
+      openImportModal({ incoming, settings, clashes, added });
     });
   };
   reader.readAsText(file);
   e.target.value = ''; // allow re-importing the same file
 });
+
+// ---------- Import confirmation ----------
+let pendingImport = null;
+
+function openImportModal(plan) {
+  pendingImport = plan;
+  const { clashes, added, settings } = plan;
+  const plural = (n) => `${n} note${n === 1 ? '' : 's'}`;
+  let summary = `This backup has ${plural(added.length)} for new sites`;
+  summary += clashes.length
+    ? ` and ${plural(clashes.length)} for sites that already have a different note.`
+    : '.';
+  $('import-summary').textContent = summary;
+
+  // With no clashes, "overwrite" and "keep" mean the same thing.
+  $('import-overwrite').textContent = clashes.length ? 'Overwrite matches' : 'Import';
+  $('import-keep').hidden = !clashes.length;
+
+  $('import-settings').checked = false;
+  $('import-settings-row').classList.toggle('hidden', !settings);
+  $('import-modal').classList.remove('hidden');
+}
+
+function closeImportModal() {
+  pendingImport = null;
+  $('import-modal').classList.add('hidden');
+}
+
+function runImport(overwrite) {
+  if (!pendingImport) return;
+  const { incoming, settings, clashes } = pendingImport;
+  const skip = overwrite ? new Set() : new Set(clashes);
+  const writes = {};
+  let count = 0;
+  Object.keys(incoming).forEach((host) => {
+    if (skip.has(host)) return;
+    writes[NOTE_PREFIX + host] = incoming[host];
+    count++;
+  });
+  const withSettings = !!settings && $('import-settings').checked;
+  if (withSettings) writes[SETTINGS_KEY] = settings;
+  closeImportModal();
+
+  chrome.storage.local.set(writes, () => {
+    let msg = `Imported ${count} note(s).`;
+    if (skip.size) msg += ` Kept ${skip.size} existing.`;
+    if (withSettings) msg += ' Settings replaced.';
+    setStatus(msg, 'ok');
+    loadSettings();
+    renderNotes();
+  });
+}
+
+$('import-overwrite').addEventListener('click', () => runImport(true));
+$('import-keep').addEventListener('click', () => runImport(false));
+$('import-cancel').addEventListener('click', () => { closeImportModal(); setStatus('Import cancelled.'); });
+$('import-close').addEventListener('click', () => { closeImportModal(); setStatus('Import cancelled.'); });
+
+// Keep only known settings with valid values, falling back to defaults.
+function normalizeSettings(s) {
+  const pick = (v, allowed, dflt) => (allowed.includes(v) ? v : dflt);
+  return {
+    color: pick(s.color, ['yellow', 'pink', 'blue', 'green'], DEFAULTS.color),
+    size: pick(s.size, ['small', 'medium', 'large'], DEFAULTS.size),
+    colorFormat: pick(s.colorFormat, ['hex', 'rgb'], DEFAULTS.colorFormat),
+    autoShowButton: typeof s.autoShowButton === 'boolean' ? s.autoShowButton : DEFAULTS.autoShowButton,
+    darkMode: typeof s.darkMode === 'boolean' ? s.darkMode : DEFAULTS.darkMode,
+  };
+}
+
+// A note with no text and no checklist items is treated as nonexistent.
+function isBlank(html) {
+  if (!html) return true;
+  const div = document.createElement('div');
+  div.innerHTML = sanitize(html);
+  return div.textContent.trim() === '' && !div.querySelector('li');
+}
 
 function setStatus(msg, kind) {
   const el = $('backup-status');
