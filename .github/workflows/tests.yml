@@ -1,0 +1,52 @@
+# .github/workflows/tests.yml
+# Runs the unit tests and the Playwright end-to-end tests on pushes to main,
+# on every pull request, and on demand from the Actions tab.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only token: the jobs only check out code and run tests.
+permissions:
+  contents: read
+
+# A newer push to the same branch/PR cancels the run in progress.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fast unit tests for lib/sanitize.js and lib/import.js (Node + jsdom).
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  # Loads the unpacked extension into real Chromium and drives it.
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Full Chromium plus the Linux libraries it needs; extensions don't run
+      # in the headless shell.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

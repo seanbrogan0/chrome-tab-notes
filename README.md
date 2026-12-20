@@ -88,6 +88,8 @@ npm run test:e2e
 
 To use a Chromium you already have instead, set `CHROMIUM_PATH` to its binary.
 
+Both suites run in GitHub Actions on every pull request and on pushes to `main` (`.github/workflows/tests.yml`).
+
 ## Privacy
 
 Tab Notes collects nothing and transmits nothing — all notes and settings are stored locally on your device via `chrome.storage.local`, and the extension makes no network requests. See [PRIVACY.md](PRIVACY.md) for the full policy.

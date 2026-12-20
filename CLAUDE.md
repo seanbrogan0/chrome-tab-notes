@@ -21,6 +21,8 @@ There is no `npm run build`.
 
 `npm run test:e2e` runs `test/e2e/*.e2e.js`: Playwright loads the unpacked extension into full Chromium (extensions don't work in the headless shell) and drives real pages, tabs and the options page, plus an upgrade test that installs a copy as 1.2.0 then relaunches the same profile as 1.3.0. Needs `npx playwright install chromium`, or `CHROMIUM_PATH` pointing at a Chromium binary. Tests run serially and share one browser; `beforeEach` closes tabs *before* clearing storage, because closing a tab flushes unsaved edits.
 
+CI: `.github/workflows/tests.yml` runs both suites (separate jobs, Node 24) on pushes to `main`, on pull requests, and via manual dispatch.
+
 ## Architecture
 
 The extension has four runtime contexts that communicate via `chrome.storage.local` and `chrome.runtime.sendMessage`:

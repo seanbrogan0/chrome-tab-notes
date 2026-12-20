@@ -22,7 +22,7 @@ These steps happen in the Chrome Web Store Developer Dashboard, not in this repo
 - [ ] Create a developer account and pay the one-time **$5** registration fee
 - [ ] Upload a ZIP of the extension (everything in the repo root except this
       `store/` folder, `assets/`, the dev/markdown files and the test tooling:
-      `node_modules/`, `test/`, `package.json`, `package-lock.json`. Keep
+      `node_modules/`, `test/`, `.github/`, `package.json`, `package-lock.json`. Keep
       `lib/`, which the extension loads)
 - [ ] Add the screenshots above (at least one is required)
 - [ ] Add the promo tile (optional but recommended)
