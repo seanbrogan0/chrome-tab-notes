@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Tab Notes is a Chrome extension (Manifest V3) that injects a sticky note onto every website, keyed by domain. There is no build step, no bundler, no package manager, and no test suite — the source files are loaded directly by Chrome.
+Tab Notes is a Chrome extension (Manifest V3) that injects a sticky note onto every website, keyed by domain. There is no build step and no bundler: the source files are loaded directly by Chrome. `package.json` exists only for dev tooling (unit tests); nothing from npm ships in the extension.
 
 ## How to load and test
 
@@ -13,7 +13,11 @@ Tab Notes is a Chrome extension (Manifest V3) that injects a sticky note onto ev
 3. Click **Load unpacked** and select this folder
 4. After any code change, click the **reload** button on the extension card and refresh the target tab
 
-There is no `npm install`, no `npm run build`, and no test runner.
+There is no `npm run build`.
+
+## Unit tests
+
+`npm install` then `npm test` runs `node --test test/*.test.js` (Node 22.22+, jsdom as the only dev dependency). `test/setup.js` installs jsdom's `DOMParser` as a global. Tests cover `lib/sanitize.js` and `lib/import.js`; UI code in `content.js` / `options.js` is not unit tested. Keep logic you want tested in `lib/` as pure functions.
 
 ## Architecture
 
@@ -24,6 +28,8 @@ The extension has four runtime contexts that communicate via `chrome.storage.loc
 | [content.js](content.js) | Content script (runs in every page) | Injects the entire sticky-note UI into a Shadow DOM host (`#__tab-notes-root__`). Reads/writes `chrome.storage.local` for the note and settings. |
 | [background.js](background.js) | Service worker | Handles toolbar-icon clicks (toggles the note), opens the options page on gear click, and sets the per-tab badge dot when a site has a note. |
 | [options.html](options.html) / [options.js](options.js) / [options.css](options.css) | Options page | Settings UI, note search/view/delete, and JSON backup/import. |
+| [lib/sanitize.js](lib/sanitize.js) | Shared | `sanitize()` and `isBlank()`. Loaded before `content.js` in the manifest, by `options.html`, and by the tests. Exposed as the global `TabNotesSanitize` in the browser, `module.exports` in Node. |
+| [lib/import.js](lib/import.js) | Shared | Pure backup-import logic: `planImport()`, `importWrites()`, `normalizeSettings()`. Global `TabNotesImport`. |
 | [manifest.json](manifest.json) | — | MV3 config. Only `storage` permission is requested. |
 
 ## Key data model
@@ -49,7 +55,7 @@ All UI for the sticky note lives inside a Shadow DOM attached to `#__tab-notes-r
 
 ## HTML sanitization
 
-Both `content.js` and `options.js` contain an identical `sanitize()` function. It uses `DOMParser` to parse HTML and whitelist-walks the tree, keeping only `B STRONG I EM U UL OL LI BR DIV SPAN P` tags plus the `class="tn-checklist"` attribute on `<ul>` and `data-checked="true"` on `<li>`. **Always sanitize before setting `innerHTML`**, especially on import.
+`sanitize()` lives in `lib/sanitize.js` and is shared by `content.js` and `options.js` (do not re-add a local copy). It uses `DOMParser` to parse HTML and whitelist-walks the tree, keeping only `B STRONG I EM U UL OL LI BR DIV SPAN P` tags plus the `class="tn-checklist"` attribute on `<ul>` and `data-checked="true"` on `<li>`. **Always sanitize before setting `innerHTML`**, especially on import.
 
 ## Messaging between contexts
 

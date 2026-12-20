@@ -64,9 +64,20 @@ It offers:
 | `content.js` | Injects the sticky note UI into every page via a content script |
 | `background.js` | Service worker — opens settings from the in-note gear, toggles the note when the toolbar icon is clicked, and sets the toolbar badge when a site has a note |
 | `options.html` / `options.css` / `options.js` | The settings page |
+| `lib/sanitize.js` | Shared HTML sanitizer used by the note and the settings page |
+| `lib/import.js` | Backup-import logic (what's new, what clashes, what gets written) |
 | `icons/` | Extension icons |
 
 Notes are stored under a key derived from the page's hostname (`tab_notes_v1_<hostname>`), so every tab on the same site reads and writes the same note. Settings live under `tab_notes_settings`. Stored note content is sanitized to basic formatting tags (so imported files can't smuggle scripts). Nothing ever leaves your machine.
+
+## Development
+
+The extension itself has no build step. Unit tests for the sanitizer and backup import use Node's built-in test runner with jsdom (Node 22.22+):
+
+```bash
+npm install
+npm test
+```
 
 ## Privacy
 

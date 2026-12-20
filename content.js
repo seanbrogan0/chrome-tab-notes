@@ -1,6 +1,9 @@
 (function () {
   if (document.getElementById('__tab-notes-root__')) return;
 
+  // Shared whitelist sanitizer from lib/sanitize.js (listed first in the manifest).
+  const { sanitize } = TabNotesSanitize;
+
   const STORAGE_KEY  = 'tab_notes_v1_' + location.hostname;
   const SETTINGS_KEY = 'tab_notes_settings';
 
@@ -734,42 +737,5 @@
   }
   function plainToHTML(str) {
     return escapeHTML(str).replace(/\n/g, '<br>');
-  }
-  // Keep only basic formatting tags (plus checklist markup), dropping all
-  // other attributes, so imported/synced notes can't smuggle scripts.
-  function sanitize(html) {
-    const ALLOWED = new Set(['B','STRONG','I','EM','U','UL','OL','LI','BR','DIV','SPAN','P']);
-    const body = new DOMParser().parseFromString(html, 'text/html').body;
-    function keepAttrs(src, el) {
-      if (src.tagName === 'UL' && src.getAttribute('class') === 'tn-checklist') {
-        el.setAttribute('class', 'tn-checklist');
-      }
-      if (src.tagName === 'LI') {
-        const dc = src.getAttribute('data-checked');
-        if (dc === 'true') el.setAttribute('data-checked', 'true');
-      }
-    }
-    function clean(node) {
-      const frag = document.createDocumentFragment();
-      node.childNodes.forEach((child) => {
-        if (child.nodeType === 3) {
-          frag.appendChild(document.createTextNode(child.nodeValue));
-        } else if (child.nodeType === 1) {
-          const inner = clean(child);
-          if (ALLOWED.has(child.tagName)) {
-            const el = document.createElement(child.tagName.toLowerCase());
-            keepAttrs(child, el);
-            el.appendChild(inner);
-            frag.appendChild(el);
-          } else {
-            frag.appendChild(inner); // unwrap disallowed tag, keep its text
-          }
-        }
-      });
-      return frag;
-    }
-    const out = document.createElement('div');
-    out.appendChild(clean(body));
-    return out.innerHTML;
   }
 })();

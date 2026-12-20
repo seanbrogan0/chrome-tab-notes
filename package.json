@@ -1,0 +1,11 @@
+{
+  "name": "tab-notes",
+  "private": true,
+  "description": "Dev-only: test tooling for the Tab Notes extension. Not part of the shipped extension.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

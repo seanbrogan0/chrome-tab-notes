@@ -1,6 +1,6 @@
-const NOTE_PREFIX  = 'tab_notes_v1_';
-const SETTINGS_KEY = 'tab_notes_settings';
-const DEFAULTS = { color: 'yellow', size: 'medium', autoShowButton: true, colorFormat: 'hex', darkMode: false };
+// Shared helpers from lib/sanitize.js and lib/import.js (loaded first).
+const { sanitize } = TabNotesSanitize;
+const { planImport, importWrites, NOTE_PREFIX, SETTINGS_KEY, DEFAULTS } = TabNotesImport;
 
 const $ = (id) => document.getElementById(id);
 
@@ -155,32 +155,11 @@ $('import-file').addEventListener('change', (e) => {
     try { data = JSON.parse(reader.result); }
     catch (_) { return setStatus('Could not read that file — is it a valid backup?', 'err'); }
 
-    const notes = data && data.notes ? data.notes
-      : (data && typeof data === 'object' ? data : null);
-    if (!notes || typeof notes !== 'object') {
-      return setStatus('No notes found in that file.', 'err');
-    }
-
-    // Sanitize incoming notes, skipping non-strings and blank notes.
-    const incoming = {};
-    Object.keys(notes).forEach((host) => {
-      if (typeof notes[host] !== 'string') return;
-      const html = sanitize(notes[host]);
-      if (!isBlank(html)) incoming[host] = html;
-    });
-    const settings = data.settings && typeof data.settings === 'object'
-      ? normalizeSettings(data.settings) : null;
-
-    if (!Object.keys(incoming).length && !settings) {
-      return setStatus('No notes found in that file.', 'err');
-    }
-
     // Work out what would be added vs overwritten, then ask before writing.
     getAllNotes((existing) => {
-      const hosts = Object.keys(incoming);
-      const clashes = hosts.filter((h) => !isBlank(existing[h]) && existing[h] !== incoming[h]);
-      const added = hosts.filter((h) => isBlank(existing[h]));
-      openImportModal({ incoming, settings, clashes, added });
+      const plan = planImport(data, existing);
+      if (plan.error) return setStatus(plan.error, 'err');
+      openImportModal(plan);
     });
   };
   reader.readAsText(file);
@@ -216,22 +195,13 @@ function closeImportModal() {
 
 function runImport(overwrite) {
   if (!pendingImport) return;
-  const { incoming, settings, clashes } = pendingImport;
-  const skip = overwrite ? new Set() : new Set(clashes);
-  const writes = {};
-  let count = 0;
-  Object.keys(incoming).forEach((host) => {
-    if (skip.has(host)) return;
-    writes[NOTE_PREFIX + host] = incoming[host];
-    count++;
-  });
-  const withSettings = !!settings && $('import-settings').checked;
-  if (withSettings) writes[SETTINGS_KEY] = settings;
+  const withSettings = !!pendingImport.settings && $('import-settings').checked;
+  const { writes, count, kept } = importWrites(pendingImport, { overwrite, withSettings });
   closeImportModal();
 
   chrome.storage.local.set(writes, () => {
     let msg = `Imported ${count} note(s).`;
-    if (skip.size) msg += ` Kept ${skip.size} existing.`;
+    if (kept) msg += ` Kept ${kept} existing.`;
     if (withSettings) msg += ' Settings replaced.';
     setStatus(msg, 'ok');
     loadSettings();
@@ -244,26 +214,6 @@ $('import-keep').addEventListener('click', () => runImport(false));
 $('import-cancel').addEventListener('click', () => { closeImportModal(); setStatus('Import cancelled.'); });
 $('import-close').addEventListener('click', () => { closeImportModal(); setStatus('Import cancelled.'); });
 
-// Keep only known settings with valid values, falling back to defaults.
-function normalizeSettings(s) {
-  const pick = (v, allowed, dflt) => (allowed.includes(v) ? v : dflt);
-  return {
-    color: pick(s.color, ['yellow', 'pink', 'blue', 'green'], DEFAULTS.color),
-    size: pick(s.size, ['small', 'medium', 'large'], DEFAULTS.size),
-    colorFormat: pick(s.colorFormat, ['hex', 'rgb'], DEFAULTS.colorFormat),
-    autoShowButton: typeof s.autoShowButton === 'boolean' ? s.autoShowButton : DEFAULTS.autoShowButton,
-    darkMode: typeof s.darkMode === 'boolean' ? s.darkMode : DEFAULTS.darkMode,
-  };
-}
-
-// A note with no text and no checklist items is treated as nonexistent.
-function isBlank(html) {
-  if (!html) return true;
-  const div = document.createElement('div');
-  div.innerHTML = sanitize(html);
-  return div.textContent.trim() === '' && !div.querySelector('li');
-}
-
 function setStatus(msg, kind) {
   const el = $('backup-status');
   el.textContent = msg;
@@ -275,44 +225,6 @@ function htmlToText(html) {
   const div = document.createElement('div');
   div.innerHTML = sanitize(html || '');
   return (div.textContent || '').replace(/\s+/g, ' ').trim();
-}
-
-// Whitelist basic formatting tags (plus checklist markup), drop everything
-// else. Defends against scripts/event-handlers in imported files and when
-// rendering previews.
-function sanitize(html) {
-  const ALLOWED = new Set(['B','STRONG','I','EM','U','UL','OL','LI','BR','DIV','SPAN','P']);
-  const body = new DOMParser().parseFromString(html || '', 'text/html').body;
-  function keepAttrs(src, el) {
-    if (src.tagName === 'UL' && src.getAttribute('class') === 'tn-checklist') {
-      el.setAttribute('class', 'tn-checklist');
-    }
-    if (src.tagName === 'LI' && src.getAttribute('data-checked') === 'true') {
-      el.setAttribute('data-checked', 'true');
-    }
-  }
-  function clean(node) {
-    const frag = document.createDocumentFragment();
-    node.childNodes.forEach((child) => {
-      if (child.nodeType === 3) {
-        frag.appendChild(document.createTextNode(child.nodeValue));
-      } else if (child.nodeType === 1) {
-        const inner = clean(child);
-        if (ALLOWED.has(child.tagName)) {
-          const el = document.createElement(child.tagName.toLowerCase());
-          keepAttrs(child, el);
-          el.appendChild(inner);
-          frag.appendChild(el);
-        } else {
-          frag.appendChild(inner);
-        }
-      }
-    });
-    return frag;
-  }
-  const out = document.createElement('div');
-  out.appendChild(clean(body));
-  return out.innerHTML;
 }
 
 // Refresh the list if notes change elsewhere while this page is open.
