@@ -52,3 +52,23 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
     }
   }
 });
+
+// One-time cleanup on install/update: older versions stored an emptied note
+// as a blank string instead of removing it, which left "(empty note)" rows in
+// the settings page. Remove any note with no text and no checklist items.
+// Safe to re-run: it only ever deletes notes that are already blank.
+// (No DOMParser in a service worker, so tags are stripped with a regex; this
+// is only used to test for emptiness, never to render.)
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.get(null, (all) => {
+    const blank = Object.keys(all).filter((k) => {
+      if (!k.startsWith('tab_notes_v1_')) return false;
+      const v = all[k];
+      if (typeof v !== 'string') return false;
+      if (/<li[\s>]/i.test(v)) return false; // keep (even empty) checklists/lists
+      const text = v.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|&#xa0;/gi, ' ');
+      return text.trim() === '';
+    });
+    if (blank.length) chrome.storage.local.remove(blank);
+  });
+});

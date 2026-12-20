@@ -36,6 +36,7 @@ The extension has four runtime contexts that communicate via `chrome.storage.loc
 
 - Edits save 800ms after typing stops, and are flushed immediately on close, `pagehide` and `visibilitychange` (hidden)
 - An emptied note is removed from storage, not stored as an empty string
+- `background.js` `onInstalled` removes blank notes left by versions before 1.3.0 (idempotent; regex-based since service workers have no `DOMParser`)
 - `content.js` tracks `lastSynced` (value it last loaded or wrote) and `remoteValue` (latest value seen via `onChanged`). If they differ while there are unsaved edits, saving pauses and a conflict bar offers "Load theirs" / "Keep mine"
 - Key events are stopped at the shadow container so page shortcuts don't fire while typing in the note
 
