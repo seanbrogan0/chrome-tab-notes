@@ -79,6 +79,15 @@ npm install
 npm test
 ```
 
+End-to-end tests load the extension into real Chromium with Playwright and check saving, multi-tab conflicts, keystroke isolation, backup import and the upgrade cleanup. They need a one-time browser download:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+To use a Chromium you already have instead, set `CHROMIUM_PATH` to its binary.
+
 ## Privacy
 
 Tab Notes collects nothing and transmits nothing — all notes and settings are stored locally on your device via `chrome.storage.local`, and the extension makes no network requests. See [PRIVACY.md](PRIVACY.md) for the full policy.

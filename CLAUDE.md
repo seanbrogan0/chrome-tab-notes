@@ -19,6 +19,8 @@ There is no `npm run build`.
 
 `npm install` then `npm test` runs `node --test test/*.test.js` (Node 22.22+, jsdom as the only dev dependency). `test/setup.js` installs jsdom's `DOMParser` as a global. Tests cover `lib/sanitize.js` and `lib/import.js`; UI code in `content.js` / `options.js` is not unit tested. Keep logic you want tested in `lib/` as pure functions.
 
+`npm run test:e2e` runs `test/e2e/*.e2e.js`: Playwright loads the unpacked extension into full Chromium (extensions don't work in the headless shell) and drives real pages, tabs and the options page, plus an upgrade test that installs a copy as 1.2.0 then relaunches the same profile as 1.3.0. Needs `npx playwright install chromium`, or `CHROMIUM_PATH` pointing at a Chromium binary. Tests run serially and share one browser; `beforeEach` closes tabs *before* clearing storage, because closing a tab flushes unsaved edits.
+
 ## Architecture
 
 The extension has four runtime contexts that communicate via `chrome.storage.local` and `chrome.runtime.sendMessage`:
